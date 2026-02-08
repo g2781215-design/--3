@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+
+#region Order
+
+class OrderItem
+{
+    public string Name { get; }
+    public int Quantity { get; }
+    public double Price { get; }
+
+    public OrderItem(string name, int quantity, double price)
+    {
+        Name = name;
+        Quantity = quantity;
+        Price = price;
+    }
+
+    public double GetTotal() => Quantity * Price;
+}
+
+class Order
+{
+    public List<OrderItem> Items { get; } = new();
+    public IPayment Payment { get; set; }
+    public IDelivery Delivery { get; set; }
+
+    public void AddItem(OrderItem item)
+    {
+        Items.Add(item);
+    }
+}
+
+#endregion
+
+#region Payment
+
+interface IPayment
+{
+    void ProcessPayment(double amount);
+}
+
+class CreditCardPayment : IPayment
+{
+    public void ProcessPayment(double amount)
+    {
+        Console.WriteLine($"Оплата картой: {amount}₸");
+    }
+}
+
+class PayPalPayment : IPayment
+{
+    public void ProcessPayment(double amount)
+    {
+        Console.WriteLine($"Оплата PayPal: {amount}₸");
+    }
+}
+
+class BankTransferPayment : IPayment
+{
+    public void ProcessPayment(double amount)
+    {
+        Console.WriteLine($"Банковский перевод: {amount}₸");
+    }
+}
+
+#endregion
+
+#region Delivery
+
+interface IDelivery
+{
+    void Deliver(Order order);
+}
+
+class CourierDelivery : IDelivery
+{
+    public void Deliver(Order order)
+    {
+        Console.WriteLine("Доставка курьером");
+    }
+}
+
+class PostDelivery : IDelivery
+{
+    public void Deliver(Order order)
+    {
+        Console.WriteLine("Доставка почтой");
+    }
+}
+
+class PickUpPointDelivery : IDelivery
+{
+    public void Deliver(Order order)
+    {
+        Console.WriteLine("Самовывоз из пункта выдачи");
+    }
+}
+
+#endregion
+
+#region Notification
+
+interface INotification
+{
+    void Send(string message);
+}
+
+class EmailNotification : INotification
+{
+    public void Send(string message)
+    {
+        Console.WriteLine($"Email: {message}");
+    }
+}
+
+class SmsNotification : INotification
+{
+    public void Send(string message)
+    {
+        Console.WriteLine($"SMS: {message}");
+    }
+}
+
+#endregion
+
+#region Discount
+
+interface IDiscountRule
+{
+    double Apply(double total);
+}
+
+class PercentageDiscount : IDiscountRule
+{
+    private readonly double _percent;
+
+    public PercentageDiscount(double percent)
+    {
+        _percent = percent;
+    }
+
+    public double Apply(double total)
+    {
+        return total * (1 - _percent / 100);
+    }
+}
+
+class DiscountCalculator
+{
+    private readonly List<IDiscountRule> _rules = new();
+
+    public void AddRule(IDiscountRule rule)
+    {
+        _rules.Add(rule);
+    }
+
+    public double Calculate(double total)
+    {
+        foreach (var rule in _rules)
+        {
+            total = rule.Apply(total);
+        }
+        return total;
+    }
+}
+
+#endregion
+
+#region Services
+
+class OrderCalculator
+{
+    public double CalculateTotal(Order order)
+    {
+        double total = 0;
+        foreach (var item in order.Items)
+            total += item.GetTotal();
+
+        return total;
+    }
+}
+
+class OrderService
+{
+    private readonly OrderCalculator _calculator;
+    private readonly DiscountCalculator _discountCalculator;
+    private readonly INotification _notification;
+
+    public OrderService(
+        OrderCalculator calculator,
+        DiscountCalculator discountCalculator,
+        INotification notification)
+    {
+        _calculator = calculator;
+        _discountCalculator = discountCalculator;
+        _notification = notification;
+    }
+
+    public void ProcessOrder(Order order)
+    {
+        double total = _calculator.CalculateTotal(order);
+        total = _discountCalculator.Calculate(total);
+
+        order.Payment.ProcessPayment(total);
+        order.Delivery.Deliver(order);
+
+        _notification.Send($"Заказ успешно оформлен. Сумма: {total}₸");
+    }
+}
+
+#endregion
+
+class Program
+{
+    static void Main()
+    {
+        var order = new Order();
+        order.AddItem(new OrderItem("Ноутбук", 1, 300000));
+        order.AddItem(new OrderItem("Мышь", 2, 5000));
+
+        order.Payment = new CreditCardPayment();
+        order.Delivery = new CourierDelivery();
+
+        var discountCalculator = new DiscountCalculator();
+        discountCalculator.AddRule(new PercentageDiscount(10));
+
+        var service = new OrderService(
+            new OrderCalculator(),
+            discountCalculator,
+            new EmailNotification()
+        );
+
+        service.ProcessOrder(order);
+    }
+}
